@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Homeroom Term 2 Activities</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF Generation Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Print Styles */
+        @media print {
+            body * { visibility: hidden; }
+            #modal-content, #modal-content * { visibility: visible; }
+            #modal-content { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px; box-shadow: none; }
+            #close-modal-btn, #print-btn, #worksheet-btn { display: none !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="fixed inset-0 bg-slate-50 z-[100] flex items-center justify-center p-4 transition-opacity duration-500">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 p-8 w-full max-w-sm text-center">
+            <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-lock text-2xl text-indigo-600"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-slate-900 mb-2">Homeroom Access</h2>
+            <p class="text-slate-500 text-sm mb-6">Enter the access code to view Term 2 Activities.</p>
+            
+            <form onsubmit="event.preventDefault(); checkAccess();">
+                <input type="password" id="access-input" 
+                    class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 outline-none transition-all mb-3 text-center tracking-widest font-bold text-lg" 
+                    placeholder="Enter Code" autofocus>
+                
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg transition-colors shadow-sm">
+                    Enter
+                </button>
+            </form>
+            
+            <p id="login-error" class="text-rose-500 text-sm mt-4 hidden flex items-center justify-center">
+                <i class="fas fa-exclamation-circle mr-2"></i> Invalid Access Code
+            </p>
+        </div>
+    </div>
+
+    <!-- App Content Wrapper (Initially Hidden) -->
+    <div id="app-content" class="hidden h-full flex-col w-full opacity-0 transition-opacity duration-500">
+        <!-- Header -->
+        <header class="bg-white border-b border-slate-200 shadow-sm z-10 flex-none">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">
+                            <i class="fas fa-chalkboard-teacher text-indigo-600 mr-2"></i>Homeroom Term 2 Activities
+                        </h1>
+                        <p class="text-xs text-slate-500 mt-1">20 Paper-Based Activities for Juniors & Seniors</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Layout -->
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Content Grid -->
+            <main class="flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-8 scroll-smooth" id="main-scroll">
+                <div id="activity-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 max-w-7xl mx-auto">
+                    <!-- Cards injected by JS -->
+                </div>
+                
+                <div class="mt-12 text-center text-slate-400 text-sm pb-8">
+                    <p>Designed for quiet reflection, portfolio building, or noise-minimized classrooms.</p>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Activity Modal -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col transform scale-95 transition-transform duration-300">
+            
+            <!-- Modal Header -->
+            <div class="flex items-start justify-between p-6 border-b border-slate-100">
+                <div>
+                    <span id="m-theme" class="text-xs font-bold text-indigo-600 uppercase tracking-wide">Future Readiness</span>
+                    <h2 class="text-2xl font-bold text-slate-900 mt-1"><span class="text-slate-400 font-normal mr-2" id="m-header-id">#1</span><span id="m-title">Activity Title</span></h2>
+                    <div class="flex items-center gap-3 mt-2 text-sm text-slate-500">
+                        <span class="flex items-center"><i class="far fa-clock mr-1.5"></i> <span id="m-time">20 mins</span></span>
+                        <span class="w-1 h-1 rounded-full bg-slate-300"></span>
+                        <div id="m-badges" class="flex gap-1"></div>
+                    </div>
+                </div>
+                <button id="close-modal-btn" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full p-2 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="p-6 overflow-y-auto custom-scrollbar">
+                
+                <!-- Materials Box -->
+                <div class="bg-amber-50 border border-amber-100 rounded-lg p-4 mb-6 flex items-start gap-3">
+                    <i class="fas fa-pencil-alt text-amber-500 mt-1"></i>
+                    <div>
+                        <h4 class="font-semibold text-amber-900 text-sm">Materials Needed</h4>
+                        <p id="m-materials" class="text-amber-800 text-sm mt-1">Paper, pen, etc.</p>
+                    </div>
+                </div>
+
+                <!-- Instructions -->
+                <div class="prose prose-slate max-w-none">
+                    <h3 class="text-lg font-semibold text-slate-900 mb-3">Student Instructions</h3>
+                    <div id="m-instructions" class="text-slate-700 leading-relaxed space-y-4">
+                        <!-- Dynamic HTML content -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50 rounded-b-xl flex flex-wrap gap-4 justify-between items-center no-print">
+                <span class="text-xs text-slate-400 hidden sm:inline">Activity ID: #<span id="m-id">1</span></span>
+                
+                <div class="flex gap-3 w-full sm:w-auto">
+                    <button id="worksheet-btn" onclick="printWorksheet()" class="flex-1 sm:flex-none bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center shadow-sm">
+                        <i class="fas fa-file-pdf mr-2 text-indigo-500"></i> Get Worksheet
+                    </button>
+                    
+                    <button id="print-btn" onclick="window.print()" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center shadow-sm">
+                        <i class="fas fa-print mr-2"></i> Print Guide
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Access Control ---
+        const ACCESS_CODE = "HRT2";
+
+        function checkAccess() {
+            const input = document.getElementById('access-input');
+            const errorMsg = document.getElementById('login-error');
+            const loginScreen = document.getElementById('login-screen');
+            const appContent = document.getElementById('app-content');
+
+            if (input.value.trim() === ACCESS_CODE) {
+                // Success
+                loginScreen.classList.add('opacity-0', 'pointer-events-none');
+                
+                // Show content
+                appContent.classList.remove('hidden');
+                appContent.classList.add('flex'); // Add flex class back
+                
+                // Animate content in
+                setTimeout(() => {
+                    appContent.classList.remove('opacity-0');
+                    loginScreen.style.display = 'none';
+                }, 300);
+                
+            } else {
+                // Fail
+                errorMsg.classList.remove('hidden');
+                input.classList.add('border-rose-500', 'ring-2', 'ring-rose-100');
+                input.value = '';
+                input.focus();
+            }
+        }
+        
+        // Remove error styling on input
+        document.getElementById('access-input').addEventListener('input', function() {
+            this.classList.remove('border-rose-500', 'ring-2', 'ring-rose-100');
+            document.getElementById('login-error').classList.add('hidden');
+        });
+
+        // --- Data Source ---
+        const activities = [
+            {
+                id: 1,
+                title: "The 'Failure Résumé'",
+                time: "20 mins",
+                theme: "Future Readiness",
+                sel: ["SA", "SM"],
+                materials: "Worksheet provided.",
+                type: "resume",
+                content: `<p>Create a document formatted exactly like a professional résumé. However, instead of listing your achievements, list 3-5 major "failures" (e.g., failed tests, rejections, mistakes).</p><p class="mt-2">Under each bullet point, write a <strong>"Skill Acquired"</strong> section describing exactly what you learned from that specific failure.</p>`
+            },
+            {
+                id: 2,
+                title: "The Elevator Pitch Script",
+                time: "15 mins",
+                theme: "Future Readiness",
+                sel: ["SA", "RS"],
+                materials: "Worksheet provided.",
+                type: "lines",
+                content: `<p>Write a 3-sentence script introducing yourself to a future employer or college rep.</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li><strong>Sentence 1:</strong> Who you are (Name & current role/student status).</li>
+                    <li><strong>Sentence 2:</strong> What you do/care about (Your passion or major project).</li>
+                    <li><strong>Sentence 3:</strong> What you are looking for (Your goal).</li>
+                </ul>
+                <p class="mt-3"><strong>Self-Reflection:</strong> Read your script aloud to yourself. Identify and cross out any "fluff" words to make it clearer and more confident.</p>`
+            },
+            {
+                id: 3,
+                title: "The 'Adulting' Budget",
+                time: "30 mins",
+                theme: "Future Readiness",
+                sel: ["RDM"],
+                materials: "Calculator, Worksheet provided.",
+                type: "budget",
+                content: `<p>You have a hypothetical monthly income of <strong>$2,500</strong>.</p>
+                <p class="mt-2">Your fixed costs are <strong>Rent ($1000)</strong> and <strong>Tax ($500)</strong>.</p>
+                <p class="mt-2">On the worksheet, allocate the remaining money for groceries, wifi, fun, and savings. You must show your math. At the bottom, write a reflection on what you had to cut to make the budget work.</p>`
+            },
+            {
+                id: 4,
+                title: "Values Budgeting",
+                time: "25 mins",
+                theme: "Future Readiness",
+                sel: ["SA"],
+                materials: "Worksheet provided.",
+                type: "values",
+                content: `<p>You have a "budget" of <strong>100 points</strong> to spend on the values listed on the worksheet (e.g., Fame, Family, Integrity).</p>
+                <p class="mt-2">Distribute these 100 points across the values based on how important they are to you (e.g., Family = 50 points, Wealth = 10 points).</p>
+                <p class="mt-3"><strong>Reflection:</strong> Write a paragraph explaining why your highest-scored value is "expensive" to you.</p>`
+            },
+            {
+                id: 5,
+                title: "The Circle of Control",
+                time: "15 mins",
+                theme: "Stress Management",
+                sel: ["SM"],
+                materials: "Colored pens, Worksheet provided.",
+                type: "circle",
+                content: `<p>Look at the large circle on your worksheet.</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li><strong>Inside the circle:</strong> Write a list of things currently stressing you out that you <em>can</em> change.</li>
+                    <li><strong>Outside the circle:</strong> Write things stressing you out that you <em>cannot</em> change.</li>
+                </ul>
+                <p class="mt-3"><strong>Action:</strong> Physically scribble over or decorate the outside area to "dim" those factors, while highlighting the inside items.</p>`
+            },
+            {
+                id: 6,
+                title: "The 'Eisenhower Matrix'",
+                time: "20 mins",
+                theme: "Stress Management",
+                sel: ["SM"],
+                materials: "Worksheet provided.",
+                type: "grid",
+                content: `<p>Using the 2x2 grid on your worksheet, organize your current mental "to-do" list into these four quadrants:</p>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li><strong>Do First</strong> (Urgent/Important)</li>
+                    <li><strong>Schedule</strong> (Not Urgent/Important)</li>
+                    <li><strong>Delegate</strong> (Urgent/Not Important)</li>
+                    <li><strong>Don't Do</strong> (Not Urgent/Not Important)</li>
+                </ol>`
+            },
+            {
+                id: 7,
+                title: "My 'Anxiety Cheat Sheet'",
+                time: "15 mins",
+                theme: "Stress Management",
+                sel: ["SM"],
+                materials: "Worksheet provided.",
+                type: "lines",
+                content: `<p>Create a pocket-sized guide for your future stressed self. Write down:</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li>One breathing technique (write the instructions out).</li>
+                    <li>Three "safe songs" to listen to.</li>
+                    <li>One person to text.</li>
+                    <li>One quote that grounds you.</li>
+                </ul>`
+            },
+            {
+                id: 8,
+                title: "Cognitive Reframing",
+                time: "15 mins",
+                theme: "Stress Management",
+                sel: ["SM"],
+                materials: "Worksheet provided.",
+                type: "tchart",
+                content: `<p>Use the two columns on your worksheet:</p>
+                <p class="mt-2"><strong>Column A (The Critic):</strong> Write 3 negative thoughts you had this week (e.g., "I'm not smart enough").</p>
+                <p class="mt-2"><strong>Column B (The Coach):</strong> Rewrite that exact thought using objective, growth-mindset language (e.g., "I struggled with this unit, but I can ask for help").</p>`
+            },
+            {
+                id: 9,
+                title: "Tone Analysis Log",
+                time: "20 mins",
+                theme: "Relationships",
+                sel: ["SO", "RS"],
+                materials: "Worksheet provided.",
+                type: "lines",
+                content: `<p>Read the 5 ambiguous text messages listed on the worksheet (e.g., "We need to talk," "Okay").</p>
+                <p class="mt-2"><strong>Task 1:</strong> Write a sentence describing how the sender might be feeling (Angry? Busy? Worried?).</p>
+                <p class="mt-2"><strong>Task 2:</strong> Rewrite the messages to be perfectly clear and polite.</p>`
+            },
+            {
+                id: 10,
+                title: "Silent Gratitude",
+                time: "20 mins",
+                theme: "Relationships",
+                sel: ["RS", "SO"],
+                materials: "Worksheet provided.",
+                type: "lines",
+                content: `<p>Reflect on the people in your life who support you (friends, family, teachers).</p>
+                <p class="mt-2">Write <strong>5 specific compliments</strong> or positive observations for 5 different people on the lines provided.</p>
+                <p class="mt-2">You do not need to deliver these notes right now, but consider sending them later as a text or note.</p>`
+            },
+            {
+                id: 11,
+                title: "Self-Instruction Drawing",
+                time: "20 mins",
+                theme: "Relationships",
+                sel: ["RS"],
+                materials: "Blank paper.",
+                type: "blank",
+                content: `<p><strong>Step 1:</strong> Visualize a simple object (like a house with a tree). Write detailed instructions on how to draw it <em>without naming the object</em>.</p>
+                <p class="mt-2"><strong>Step 2:</strong> Fold your paper so you can only see your instructions, not your visualization.</p>
+                <p class="mt-2"><strong>Step 3:</strong> Try to draw the object strictly following <em>only</em> your written instructions.</p>
+                <p class="mt-2"><strong>Comparison:</strong> Compare your drawing to your original idea. How clear was your communication?</p>`
+            },
+            {
+                id: 12,
+                title: "The Silent Self-Debate",
+                time: "25 mins",
+                theme: "Relationships",
+                sel: ["SO", "RDM"],
+                materials: "Lined paper.",
+                type: "lines",
+                content: `<p>Look at the prompt on the board (e.g., "Is social media good for society?").</p>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li><strong>Perspective A:</strong> Write an argument <em>supporting</em> the statement (5 mins).</li>
+                    <li><strong>Perspective B:</strong> Switch "hats" and write a rebuttal <em>against</em> your own previous argument (5 mins).</li>
+                </ol>
+                <p class="mt-3"><strong>Goal:</strong> Challenge yourself to understand both sides of the issue genuinely.</p>`
+            },
+            {
+                id: 13,
+                title: "Six-Word Memoir Posters",
+                time: "15 mins",
+                theme: "Identity",
+                sel: ["SA"],
+                materials: "Markers/colored pencils, Worksheet provided.",
+                type: "box",
+                content: `<p>Draft a memoir of your life or high school career using <strong>exactly six words</strong> (e.g., "Started shy, leaving loud and proud").</p>
+                <p class="mt-2">Once you have your phrase, use the box on the worksheet to turn it into a mini-poster using typography and colors that match the mood of the words.</p>`
+            },
+            {
+                id: 14,
+                title: "The Identity Iceberg",
+                time: "20 mins",
+                theme: "Identity",
+                sel: ["SA", "SO"],
+                materials: "Worksheet provided.",
+                type: "iceberg",
+                content: `<p>Use the iceberg outline on the worksheet.</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li><strong>Above the water line:</strong> Write words describing how strangers see you (labels, appearance, stats).</li>
+                    <li><strong>Below the water line:</strong> Write things people don't know (worries, values, history).</li>
+                </ul>
+                <p class="mt-3"><strong>Reflection:</strong> Write a journal entry on the back about which part of the iceberg you wish people saw more of.</p>`
+            },
+            {
+                id: 15,
+                title: "Letter to Future Self",
+                time: "20 mins",
+                theme: "Identity",
+                sel: ["SA"],
+                materials: "Lined paper, envelopes.",
+                type: "lines",
+                content: `<p>Write a formal letter to yourself to be opened in 5 years. Include these paragraphs:</p>
+                <ol class="list-decimal pl-5 space-y-1">
+                    <li>Current favorite things (music, friends).</li>
+                    <li>Current biggest stressor.</li>
+                    <li>Prediction of where you will be.</li>
+                    <li>Advice to your older self.</li>
+                </ol>
+                <p class="mt-2">Seal the envelope and address it to yourself.</p>`
+            },
+            {
+                id: 16,
+                title: "Liner Notes & Album Art",
+                time: "15 mins",
+                theme: "Identity",
+                sel: ["SA"],
+                materials: "Square paper (CD size).",
+                type: "album",
+                content: `<p>Design an "Album Cover" for the current chapter of your life in the square box.</p>
+                <p class="mt-2">On the lines provided, write the <strong>"Tracklist"</strong>—listing 5 songs that represent your current emotions.</p>
+                <p class="mt-2">Next to each song title, write 1-2 sentences explaining why that song fits your life right now.</p>`
+            },
+            {
+                id: 17,
+                title: "The Lifeboat Ranking",
+                time: "30 mins",
+                theme: "Ethics & Critical Thinking",
+                sel: ["RDM"],
+                materials: "Worksheet provided.",
+                type: "table",
+                content: `<p>Read the scenario text provided on the worksheet. You have a grid listing all characters.</p>
+                <p class="mt-2">Rank them 1-10 individually based on who should be saved.</p>
+                <p class="mt-2">Then, write a <strong>"Justification Statement"</strong> for the person you ranked #1 (most important to save) and the person you ranked #10 (least important).</p>`
+            },
+            {
+                id: 18,
+                title: "Fact vs. Judgment",
+                time: "15 mins",
+                theme: "Ethics & Critical Thinking",
+                sel: ["SO"],
+                materials: "Highlighters, Worksheet provided.",
+                type: "lines",
+                content: `<p>Read the short paragraph on your worksheet. It is about a controversial event and loaded with adjectives (judgments).</p>
+                <p class="mt-2"><strong>Task:</strong> Use two highlighters. One for "Objective Facts," one for "Opinions/Judgments."</p>
+                <p class="mt-2"><strong>Rewrite:</strong> Rewrite the paragraph on the lines provided using <em>only</em> the facts, removing all emotional language.</p>`
+            },
+            {
+                id: 19,
+                title: "Opinion Spectrum",
+                time: "15 mins",
+                theme: "Ethics & Critical Thinking",
+                sel: ["SA", "SO"],
+                materials: "Worksheet provided.",
+                type: "spectrum",
+                content: `<p>Beneath each statement on the worksheet is a line ranging from "Strongly Disagree" to "Strongly Agree."</p>
+                <ul class="list-disc pl-5 mt-2 space-y-1">
+                    <li>Mark an <strong>'X'</strong> where you stand.</li>
+                    <li>Below the 'X', write one sentence explaining why you chose that spot.</li>
+                </ul>`
+            },
+            {
+                id: 20,
+                title: "Memory Sketching",
+                time: "10 mins",
+                theme: "Ethics & Critical Thinking",
+                sel: ["SA"],
+                materials: "Worksheet provided.",
+                type: "3boxes",
+                content: `<p>Close your eyes and recall 3 specific moments of joy from the last month.</p>
+                <p class="mt-2">Sketch these 3 moments in the boxes provided (stick figures are fine).</p>
+                <p class="mt-2">Underneath each sketch, caption it with the date and the emotion you felt.</p>`
+            }
+        ];
+
+        // --- Logic ---
+        const grid = document.getElementById('activity-grid');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalContent = document.getElementById('modal-content');
+        let currentActivityId = null;
+
+        function init() {
+            renderCards();
+        }
+
+        function renderCards() {
+            grid.innerHTML = activities.map(activity => {
+                const badges = activity.sel.map(tag => 
+                    `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">${tag}</span>`
+                ).join('');
+
+                return `
+                <div onclick="openModal(${activity.id})" class="group bg-white rounded-xl shadow-sm border border-slate-200 hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer flex flex-col h-full overflow-hidden">
+                    <div class="h-2 bg-indigo-500 w-full"></div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-semibold tracking-wider text-indigo-600 uppercase">Activity ${activity.id}</span>
+                            <span class="text-xs text-slate-400 font-mono">#${activity.id}</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-2 group-hover:text-indigo-700 transition-colors">${activity.title}</h3>
+                        
+                        <div class="mt-auto pt-4 flex items-center justify-between border-t border-slate-100">
+                            <div class="flex items-center text-xs text-slate-500">
+                                <i class="far fa-clock mr-1"></i> ${activity.time}
+                            </div>
+                            <div class="flex gap-1">
+                                ${badges}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function openModal(id) {
+            const activity = activities.find(a => a.id === id);
+            if (!activity) return;
+            currentActivityId = id;
+
+            document.getElementById('m-title').innerText = activity.title;
+            document.getElementById('m-theme').innerText = activity.theme;
+            document.getElementById('m-time').innerText = activity.time;
+            document.getElementById('m-materials').innerText = activity.materials;
+            document.getElementById('m-instructions').innerHTML = activity.content;
+            document.getElementById('m-id').innerText = activity.id;
+            document.getElementById('m-header-id').innerText = `Activity ${activity.id}:`;
+            
+            const badgesContainer = document.getElementById('m-badges');
+            badgesContainer.innerHTML = activity.sel.map(tag => 
+                `<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-200 text-slate-700">${tag}</span>`
+            ).join('');
+
+            modalOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                modalOverlay.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            modalOverlay.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => {
+                modalOverlay.classList.add('hidden');
+            }, 300);
+        }
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        // --- Worksheet Generation Logic ---
+        function printWorksheet() {
+            if(!currentActivityId) return;
+            const act = activities.find(a => a.id === currentActivityId);
+            
+            let worksheetContent = "";
+            const header = `
+                <div style="font-family: sans-serif; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 30px;">
+                        <div>
+                            <h1 style="margin:0; font-size: 24px;">${act.title}</h1>
+                            <p style="margin:5px 0 0; color: #666;">Activity #${act.id} • ${act.theme}</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <p style="margin:0;">Name: __________________________</p>
+                            <p style="margin:10px 0 0;">Date: __________________________</p>
+                        </div>
+                    </div>
+                    
+                    <div style="background: #f4f4f5; padding: 20px; border-radius: 8px; margin-bottom: 30px;">
+                        <h3 style="margin-top:0;">Instructions:</h3>
+                        <div style="font-size: 14px; line-height: 1.5;">${act.content}</div>
+                    </div>
+            `;
+
+            const footer = `</div>`;
+            
+            // Template Logic (Same as before)
+            let template = "";
+            
+            if (act.type === 'resume') {
+                template = `
+                    <h3 style="border-bottom: 1px solid #000; padding-bottom: 5px;">FAILURE RÉSUMÉ</h3>
+                    <div style="margin-top: 20px;">
+                        <h4 style="margin-bottom: 5px;">Failure 1:</h4>
+                        <div style="border: 1px dashed #ccc; height: 80px; width: 100%;"></div>
+                        <p style="font-style: italic; font-size: 12px; margin-top: 5px;">Skill Acquired:</p>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px; width: 100%;"></div>
+                    </div>
+                    <div style="margin-top: 20px;">
+                        <h4 style="margin-bottom: 5px;">Failure 2:</h4>
+                        <div style="border: 1px dashed #ccc; height: 80px; width: 100%;"></div>
+                        <p style="font-style: italic; font-size: 12px; margin-top: 5px;">Skill Acquired:</p>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px; width: 100%;"></div>
+                    </div>
+                    <div style="margin-top: 20px;">
+                        <h4 style="margin-bottom: 5px;">Failure 3:</h4>
+                        <div style="border: 1px dashed #ccc; height: 80px; width: 100%;"></div>
+                        <p style="font-style: italic; font-size: 12px; margin-top: 5px;">Skill Acquired:</p>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px; width: 100%;"></div>
+                    </div>
+                `;
+            } 
+            else if (act.type === 'grid') { // Eisenhower
+                template = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 500px; border: 2px solid #333;">
+                        <div style="border-right: 1px solid #333; border-bottom: 1px solid #333; padding: 15px;">
+                            <h3 style="margin-top:0;">1. DO FIRST (Urgent/Important)</h3>
+                        </div>
+                        <div style="border-bottom: 1px solid #333; padding: 15px;">
+                            <h3 style="margin-top:0;">2. SCHEDULE (Not Urgent/Important)</h3>
+                        </div>
+                        <div style="border-right: 1px solid #333; padding: 15px;">
+                            <h3 style="margin-top:0;">3. DELEGATE (Urgent/Not Important)</h3>
+                        </div>
+                        <div style="padding: 15px; background: #f9f9f9;">
+                            <h3 style="margin-top:0; color: #666;">4. DON'T DO (Not Urgent/Not Important)</h3>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'tchart') {
+                template = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 2px solid #333;">
+                        <div style="border-right: 2px solid #333; padding: 15px; text-align: center; background: #eee;">
+                            <h3 style="margin:0;">THE CRITIC (Negative Thought)</h3>
+                        </div>
+                        <div style="padding: 15px; text-align: center; background: #eee;">
+                            <h3 style="margin:0;">THE COACH (Reframe)</h3>
+                        </div>
+                        <!-- Row 1 -->
+                        <div style="border-right: 2px solid #333; border-top: 1px solid #ccc; height: 100px;"></div>
+                        <div style="border-top: 1px solid #ccc; height: 100px;"></div>
+                        <!-- Row 2 -->
+                        <div style="border-right: 2px solid #333; border-top: 1px solid #ccc; height: 100px;"></div>
+                        <div style="border-top: 1px solid #ccc; height: 100px;"></div>
+                        <!-- Row 3 -->
+                        <div style="border-right: 2px solid #333; border-top: 1px solid #ccc; height: 100px;"></div>
+                        <div style="border-top: 1px solid #ccc; height: 100px;"></div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'circle') {
+                template = `
+                    <div style="position: relative; width: 500px; height: 500px; margin: 0 auto; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                        <div style="text-align: center;">
+                            <h3>I CAN CONTROL</h3>
+                            <p style="color: #666;">(Write inside here)</p>
+                        </div>
+                        <div style="position: absolute; top: -40px; left: 0; width: 100%;">
+                            <h3>I CANNOT CONTROL (Write Outside)</h3>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'budget') {
+                template = `
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                        <tr style="background: #eee;">
+                            <th style="border: 1px solid #333; padding: 10px; text-align: left;">Category</th>
+                            <th style="border: 1px solid #333; padding: 10px; text-align: right;">Amount</th>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;"><strong>Monthly Income</strong></td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right;">$2,500.00</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Rent (Fixed)</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right; color: red;">-$1,000.00</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Taxes (Fixed)</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right; color: red;">-$500.00</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Groceries</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right;"></td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Wifi/Phone</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right;"></td>
+                        </tr>
+                         <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Fun/Entertainment</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right;"></td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px;">Savings</td>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: right;"></td>
+                        </tr>
+                    </table>
+                    <div style="margin-top: 30px; border: 1px solid #ccc; padding: 15px; height: 150px;">
+                        <strong>Reflection:</strong> What did you have to cut?
+                    </div>
+                `;
+            }
+             else if (act.type === '3boxes') {
+                template = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                        <div style="border: 1px solid #333; height: 250px; position: relative;">
+                            <span style="position: absolute; top: 10px; left: 10px; color: #999;">Moment 1</span>
+                            <div style="position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px dotted #ccc; padding: 10px; box-sizing: border-box;">Date/Emotion:</div>
+                        </div>
+                        <div style="border: 1px solid #333; height: 250px; position: relative;">
+                             <span style="position: absolute; top: 10px; left: 10px; color: #999;">Moment 2</span>
+                             <div style="position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px dotted #ccc; padding: 10px; box-sizing: border-box;">Date/Emotion:</div>
+                        </div>
+                        <div style="border: 1px solid #333; height: 250px; position: relative;">
+                             <span style="position: absolute; top: 10px; left: 10px; color: #999;">Moment 3</span>
+                             <div style="position: absolute; bottom: 0; left: 0; width: 100%; border-top: 1px dotted #ccc; padding: 10px; box-sizing: border-box;">Date/Emotion:</div>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'values') {
+                template = `
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <strong>Total Budget: 100 Points</strong>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr style="background: #eee;">
+                            <th style="border: 1px solid #333; padding: 8px; text-align: left; width: 70%;">Value</th>
+                            <th style="border: 1px solid #333; padding: 8px; text-align: center;">Points</th>
+                        </tr>
+                        ${Array(15).fill('').map(() => `
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 8px; height: 30px;"></td>
+                            <td style="border: 1px solid #333; padding: 8px; height: 30px;"></td>
+                        </tr>`).join('')}
+                    </table>
+                    <div style="margin-top: 20px;">
+                        <strong>Reflection:</strong> Why was your top value "expensive"?
+                        <div style="border-bottom: 1px solid #ccc; height: 30px; margin-top: 10px;"></div>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px;"></div>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px;"></div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'blank') {
+                template = `
+                    <div style="border: 2px solid #333; height: 600px; width: 100%; position: relative;">
+                        <span style="position: absolute; top: 10px; left: 10px; color: #ccc;">Drawing Area</span>
+                    </div>
+                `;
+            }
+            else if (act.type === 'box') {
+                 template = `
+                    <div style="border: 4px solid #333; height: 500px; width: 100%; display: flex; align-items: center; justify-content: center; margin-top: 20px;">
+                        <span style="color: #ccc;">Poster Area</span>
+                    </div>
+                `;
+            }
+            else if (act.type === 'iceberg') {
+                template = `
+                    <div style="position: relative; height: 600px; width: 100%; border: 1px solid #ccc; overflow: hidden;">
+                        <!-- Water Line -->
+                        <div style="position: absolute; top: 30%; left: 0; width: 100%; border-bottom: 2px dashed blue;"></div>
+                        <span style="position: absolute; top: 25%; right: 10px; color: blue; font-weight: bold;">Water Line</span>
+                        
+                        <!-- Above Water -->
+                        <div style="position: absolute; top: 5%; left: 50%; transform: translateX(-50%); width: 0; height: 0; 
+                            border-left: 100px solid transparent; border-right: 100px solid transparent; border-bottom: 150px solid #eee;">
+                        </div>
+                        <div style="position: absolute; top: 5%; left: 10px;">
+                            <strong>WHAT PEOPLE SEE (Above):</strong>
+                        </div>
+                        
+                        <!-- Below Water -->
+                         <div style="position: absolute; top: 30%; left: 50%; transform: translateX(-50%); width: 0; height: 0; 
+                            border-left: 200px solid transparent; border-right: 200px solid transparent; border-top: 400px solid #eee;">
+                        </div>
+                        <div style="position: absolute; top: 40%; left: 10px;">
+                            <strong>WHAT IS HIDDEN (Below):</strong>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'album') {
+                 template = `
+                    <div style="width: 400px; height: 400px; border: 2px solid #333; margin: 0 auto 30px auto; display: flex; align-items: center; justify-content: center;">
+                        <span style="color: #ccc;">Album Art Here</span>
+                    </div>
+                    <h3>Tracklist & Meaning:</h3>
+                    ${Array(5).fill('').map((_, i) => `
+                    <div style="margin-bottom: 15px;">
+                        <strong>Track ${i+1}:</strong> _________________________________________________
+                        <div style="font-size: 12px; margin-top: 5px; color: #666;">Why matches emotion?</div>
+                        <div style="border-bottom: 1px solid #ccc; height: 20px;"></div>
+                    </div>`).join('')}
+                `;
+            }
+            else if (act.type === 'table') {
+                 template = `
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr style="background: #eee;">
+                            <th style="border: 1px solid #333; padding: 10px; width: 10%;">Rank</th>
+                            <th style="border: 1px solid #333; padding: 10px;">Character</th>
+                            <th style="border: 1px solid #333; padding: 10px;">Reasoning</th>
+                        </tr>
+                        ${Array(10).fill('').map((_, i) => `
+                        <tr>
+                            <td style="border: 1px solid #333; padding: 10px; text-align: center;">${i+1}</td>
+                            <td style="border: 1px solid #333; padding: 10px;"></td>
+                            <td style="border: 1px solid #333; padding: 10px;"></td>
+                        </tr>`).join('')}
+                    </table>
+                    <div style="margin-top: 30px;">
+                        <strong>Justification for #1 (Save):</strong>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px; margin-top: 10px;"></div>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px;"></div>
+                        <br>
+                        <strong>Justification for #10 (Leave):</strong>
+                         <div style="border-bottom: 1px solid #ccc; height: 30px; margin-top: 10px;"></div>
+                        <div style="border-bottom: 1px solid #ccc; height: 30px;"></div>
+                    </div>
+                `;
+            }
+            else if (act.type === 'spectrum') {
+                 template = `
+                    <p style="margin-bottom: 30px;">Mark an <strong>X</strong> on the line to show your opinion.</p>
+                    ${Array(5).fill('').map((_, i) => `
+                    <div style="margin-bottom: 40px;">
+                        <div style="margin-bottom: 5px; font-weight: bold;">Statement ${i+1}: _________________________________________________</div>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-size: 12px;">Strongly Disagree</span>
+                            <div style="height: 2px; background: #333; flex-grow: 1; margin: 0 10px; position: relative;">
+                                <div style="position: absolute; left: 50%; top: -5px; height: 10px; width: 1px; background: #ccc;"></div>
+                            </div>
+                            <span style="font-size: 12px;">Strongly Agree</span>
+                        </div>
+                        <div style="margin-top: 5px; font-style: italic; font-size: 12px;">Reason:</div>
+                        <div style="border-bottom: 1px solid #ccc; height: 20px;"></div>
+                    </div>`).join('')}
+                `;
+            }
+            else { // Default lines
+                template = `
+                    <div style="width: 100%; height: 2px; background: #333; margin-bottom: 30px;"></div>
+                    ${Array(15).fill('<div style="border-bottom: 1px solid #ccc; height: 40px; width: 100%;"></div>').join('')}
+                `;
+            }
+
+            // Create temporary container for PDF generation
+            const element = document.createElement('div');
+            element.innerHTML = header + template + footer;
+            element.style.width = '100%';
+            element.style.maxWidth = '800px';
+
+            const opt = {
+                margin:       [0.5, 0.5],
+                filename:     `Activity-${act.id}-Worksheet.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+
+            // UI Feedback
+            const btn = document.getElementById('worksheet-btn');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Downloading...';
+            btn.classList.add('opacity-75', 'cursor-wait');
+            btn.disabled = true;
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                btn.innerHTML = originalContent;
+                btn.classList.remove('opacity-75', 'cursor-wait');
+                btn.disabled = false;
+            }).catch(err => {
+                console.error(err);
+                alert("Error generating PDF. Please try again.");
+                btn.innerHTML = originalContent;
+                btn.classList.remove('opacity-75', 'cursor-wait');
+                btn.disabled = false;
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
